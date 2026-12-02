@@ -140,15 +140,13 @@ async function submitRegister() {
 
   const data = await res.json()
 
-  console.log(data)
-
   userName.value = data.username
   formMessage.value = 'Account created!'
   closeForm()
 }
 
 onMounted(loadTodos)
-</script> class="potion" style="top:8px;right:12px
+</script>
 
 <template>
   <div class="app">
