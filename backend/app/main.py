@@ -11,6 +11,7 @@ app = FastAPI()
 client = AsyncMongoClient(os.getenv("MONGO_URI"))
 db = client.myproject
 todos = db.todos
+rewards = db.rewards
 users = db.users
 general = db.general
 
@@ -54,6 +55,7 @@ async def crystals_count(items):
         if item["done"]
     )
 
+# todos
 @app.get("/todos")
 async def list_todos():
     items = await todos.find().to_list()
@@ -87,6 +89,15 @@ async def delete_todo(todo_id: str):
         raise HTTPException(404, "Not found")
     return {"ok": True}
 
+# rewards
+@app.get("/rewards")
+async def list_rewards():
+    items = await rewards.find().to_list()
+    for item in items:
+        item["_id"] = str(item["_id"])
+    return items
+
+# auth form
 @app.post("/auth/register")
 async def register(data: RegisterData):
 

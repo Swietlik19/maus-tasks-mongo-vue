@@ -15,5 +15,16 @@ docker compose up --build
 - App: http://localhost:5174
 - API docs: http://localhost:8001/docs
 
+## Seed rewards
+
+With the backend and MongoDB running, run from the project root:
+
+```sh
+docker compose exec backend python -m app.seed_rewards
+```
+
+This creates or updates rewards in MongoDB using the data in
+`backend/app/seed_rewards.py`. Running it again does not create duplicates.
+
 ## Work in progress
 

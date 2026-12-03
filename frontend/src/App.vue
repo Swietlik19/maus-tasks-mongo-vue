@@ -2,6 +2,7 @@
 import { computed, ref, onMounted } from 'vue'
 
 const todos = ref([])
+const rewards = ref([])
 const newTitle = ref('')
 const newTaskComplexity = ref('Medium')
 const API_URL = 'http://localhost:8001'
@@ -162,11 +163,21 @@ async function loadTodos () {
   [todos.value, crystalsCount.value] = await res.json()
 }
 
+async function loadRewards () {
+  const res = await fetch(`${API_URL}/rewards`)
+
+  if (!res.ok) {
+    throw new Error(`Load failed: ${res.status}`)
+  }
+  rewards.value = await res.json()
+}
+
 function showToast() {
   isToastVisible.value = true
   setTimeout(() => {isToastVisible.value = false}, 5000)
 }
 
+// Form functions
 function openForm() {
   isFormVisible.value = true
 }
@@ -175,7 +186,6 @@ function closeForm() {
   isFormVisible.value = false
 }
 
-// Form functions
 function switchMode(nextMode) {
   formMode.value = nextMode
   formMessage.value = ''
@@ -216,7 +226,10 @@ async function submitRegister() {
   closeForm()
 }
 
-onMounted(loadTodos)
+onMounted(async () => {
+  await loadTodos()
+  await loadRewards()
+})
 </script>
 
 <template>
@@ -297,21 +310,13 @@ onMounted(loadTodos)
 
             <div class="side-panel">
               <div class="side-panel-title">REWARDS</div>
-              <div class="reward-row">
-                <span class="reward-icon">🍰</span>
-                <span class="reward-name">Sweet Roll</span>
-                <button class="reward-buy" id="btn-roll" onclick="buyReward('Sweet Roll 🍰',3)" disabled>💎 3</button>
-              </div>
-              <div class="reward-row">
-                <span class="reward-icon">⚔️</span>
-                <span class="reward-name">Blade of Confidence</span>
-                <button class="reward-buy" id="btn-blade" onclick="buyReward('Blade of Confidence ⚔️',5)" disabled>💎 5</button>
-              </div>
-              <div class="reward-row">
-                <span class="reward-icon">🐉</span>
-                <span class="reward-name">Buy a Dragon!</span>
-                <button class="reward-buy" id="btn-dragon" onclick="buyReward('The dragon is yours! 🐉',20)" disabled>💎 20</button>
-              </div>
+              <ul class="reward-list">
+                <li v-for="reward in rewards" class="reward-row" :key="reward._id">
+                  <span class="reward-icon">{{ reward.icon }}</span>
+                  <span class="reward-name">{{ reward.name }}</span>
+                  <button class="reward-buy" id="btn-roll" :disabled="crystalsCount < reward.cost">💎 {{ reward.cost }}</button>
+                </li>
+              </ul>
             </div>
           </div>
         </main>
