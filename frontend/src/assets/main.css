@@ -232,9 +232,13 @@ body {
 /* Add task form */
 .add-form {
   display: flex;
+  align-items: flex-start;
   gap: 6px;
   margin-bottom: 10px;
-  align-items: center;
+}
+.field-error {
+  display: block;
+  font-size: 10px;
 }
 .quest-bullet-add {
   font-size: 16px; color: #8b6018; flex-shrink: 0;

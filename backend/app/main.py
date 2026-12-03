@@ -2,7 +2,8 @@ import os
 from fastapi import FastAPI, HTTPException
 from pymongo import AsyncMongoClient
 from bson import ObjectId
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
+from typing import Annotated, Literal
 from fastapi.middleware.cors import CORSMiddleware
 import app.settings as settings
 
@@ -23,8 +24,15 @@ app.add_middleware(
 )
 
 class Todo(BaseModel):
-    title: str
-    complexity: str
+    title: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=1,
+            max_length=80,
+        )
+    ]
+    complexity: Literal["Low", "Medium", "High"]
     done: bool = False
 
 class TodoUpdate(BaseModel):
@@ -40,30 +48,18 @@ class RegisterData(BaseModel):
 @app.get("/todos")
 async def list_todos():
     items = await todos.find().to_list(10)
-    for i in items:
-        i["_id"] = str(i["_id"])
-        i["crystals"] = settings.CRYSTALS_BY_COMPLEXITY[i["complexity"]]
+    count = 0
+    for item in items:
+        item["_id"] = str(item["_id"])
+        item["crystals"] = settings.CRYSTALS_BY_COMPLEXITY[item["complexity"]]
+        count += settings.CRYSTALS_BY_COMPLEXITY[item["complexity"]] if item["done"] else 0
+
     return items
 
 @app.post("/todos")
 async def create_todo(todo: Todo):
-    result = await todos.insert_one(todo.dict())
-    return {
-        "id": str(result.inserted_id),
-        **todo.dict()
-    }
-
-# @app.put("/todos/{todo_id}")
-# async def update_todo(todo: Todo, todo_id: str):
-#     result = await todos.update_one(
-#         {"_id": ObjectId(todo_id)},
-#         {"$set": todo.model_dump()}
-#     )
-
-#     if result.matched_count == 0:
-#         raise HTTPException(404, "Not found")
-
-#     return {"ok": True}
+    await todos.insert_one(todo.model_dump())
+    return {"ok": True}
 
 @app.patch("/todos/{todo_id}")
 async def update_status(todo: TodoUpdate, todo_id: str):
@@ -74,11 +70,6 @@ async def update_status(todo: TodoUpdate, todo_id: str):
 
     if result.matched_count == 0:
         raise HTTPException(404, "Not found")
-
-    item = await todos.find_one({"_id": ObjectId(todo_id)})
-    count = settings.CRYSTALS_BY_COMPLEXITY[item["complexity"]] if item["done"] else -1
-    print("count: ")
-    print(count)
     return {"ok": True}
 
 @app.delete("/todos/{todo_id}")

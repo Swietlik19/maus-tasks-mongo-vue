@@ -6,6 +6,7 @@ const newTitle = ref('')
 const newTaskComplexity = ref('Medium')
 const API_URL = 'http://localhost:8001'
 const userName = ref('')
+const titleError = ref('')
 
 const shieldDone = `<svg viewBox="0 0 18 20" xmlns="http://www.w3.org/2000/svg">
                       <path d="M9 1 L17 4 L17 11 Q17 17 9 19 Q1 17 1 11 L1 4 Z" fill="#3a7830" stroke="#5ab040" stroke-width="1.2"/>
@@ -35,15 +36,65 @@ const formTitle = computed(() =>
 )
 
 async function addTask() {
-  toastMessage.value = 'By the light of the candle, a new deed has been recorded. 🪶📜'
-  const res = await fetch(`${API_URL}/todos`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: newTitle.value, complexity: newTaskComplexity.value, done: false })
-  })
+  titleError.value = ''
+
+  if (!newTitle.value.trim()) {
+    toastMessage.value = 'An empty scroll holds no quest. Give your deed a name! 🪶📜'
+    showToast()
+    return
+  }
+
+  try {
+    const res = await fetch(`${API_URL}/todos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: newTitle.value, complexity: newTaskComplexity.value, done: false })
+    })
+
+    if (res.status === 422) {
+      const data = await res.json()
+
+      const error = data.detail.find(
+        item => item.loc[0] === 'body' && item.loc[1] === 'title'
+      )
+
+      if (error) {
+        const messages = {
+          string_too_short:
+            'An unnamed quest cannot enter the chronicles. Give it a name! 🪶',
+          string_too_long:
+            'Even enchanted parchment has its limits. Keep your quest name within 80 characters. 📜'
+        }
+
+        titleError.value =
+          messages[error.type] ?? 'Revise your quest name, adventurer. 🔮'
+
+        return
+      }
+    }
+
+    if (!res.ok) {
+      throw new Error(`Adding failed: ${res.status}`)
+    }
+  } catch(error) {
+    console.log(error)
+    toastMessage.value = 'Magic resists! The quill cannot inscribe your quest. 🪶💥'
+    showToast()
+    return
+  }
+
+  // The server confirmed creation — clear the input field
   newTitle.value = ''
+
+  try {
+    await loadTodos()
+    toastMessage.value = 'By the light of the candle, a new deed has been recorded. 🪶📜'
+  } catch(error) {
+    console.error(error)
+    toastMessage.value = 'A new deed has been recorded, but the list could not be refreshed.'
+  }
+
   showToast()
-  await loadTodos()
 }
 
 async function deleteTask(id) {
@@ -53,21 +104,28 @@ async function deleteTask(id) {
     if (!res.ok) {
       throw new Error(`Delete failed: ${res.status}`)
     }
-
-    toastMessage.value = "The magic dissipates. The task has vanished from the scroll. ⚱️"
-    showToast()
-    await loadTodos()
   } catch(error) {
     console.log(error)
-    toastMessage.value = "Magic resists! The task clings to the parchment. 📜💥"
+    toastMessage.value = 'Magic resists! The task clings to the parchment. 📜💥'
     showToast()
+    return
   }
+
+  try {
+    await loadTodos()
+    toastMessage.value = 'The magic dissipates. The task has vanished from the scroll. ⚱️'
+  } catch(error) {
+    console.error(error)
+    toastMessage.value = 'The task has vanished from the scroll, but the list could not be refreshed.'
+  }
+
+  showToast()
 }
 
 async function toggleStatus(todo) {
   try {
     const res = await fetch(`${API_URL}/todos/${todo._id}`, {
-      method: "PATCH",
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ done: !todo.done })
     })
@@ -76,14 +134,22 @@ async function toggleStatus(todo) {
       throw new Error(`Status update failed: ${res.status}`)
     }
 
-    toastMessage.value = "The ledger is updated. 🪶📜"
-    showToast()
-    await loadTodos()
   } catch(error) {
     console.log(error)
-    toastMessage.value = "The runes refuse to shift. Could not update task status. 🔮🔒"
+    toastMessage.value = 'The runes refuse to shift. Could not update task status. 🔮🔒'
     showToast()
+    return
   }
+
+  try {
+    await loadTodos()
+    toastMessage.value = 'The ledger is updated. 🪶📜'
+  } catch(error) {
+    console.error(error)
+    toastMessage.value = 'The ledger is updated, but the list could not be refreshed.'
+  }
+
+  showToast()
 }
 
 function showToast() {
@@ -93,6 +159,10 @@ function showToast() {
 
 async function loadTodos () {
   const res = await fetch(`${API_URL}/todos`)
+
+  if (!res.ok) {
+    throw new Error(`Load failed: ${res.status}`)
+  }
   todos.value = await res.json()
 }
 
@@ -168,13 +238,25 @@ onMounted(loadTodos)
             <!-- Add form -->
             <div class="add-form">
               <span class="quest-bullet-add">◈</span>
-              <input class="add-input" @keyup.enter="addTask" v-model.trim="newTitle" placeholder="Write a new task..." maxlength="80">
+              <span>
+                <input
+                  class="add-input"
+                  @keyup.enter="addTask"
+                  v-model.trim="newTitle"
+                  :aria-invalid="Boolean(titleError)"
+                  aria-describedby="title-error"
+                  placeholder="Write a new task..."
+                  maxlength="80"
+                >
+                <span v-if="titleError" id="title-error" class="field-error">
+                  {{ titleError }}
+                </span>
+              </span>
               <select v-model="newTaskComplexity" name="complexity" id="complexity">
                 <option value="Low">Low</option>
                 <option value="Medium">Medium</option>
                 <option value="High">High</option>
               </select>
-              Register
               <button class="add-btn" @click="addTask">ADD</button>
             </div>
 
