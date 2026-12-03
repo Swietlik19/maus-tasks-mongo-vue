@@ -303,6 +303,8 @@ body {
 
 .quest-list {
   list-style: none;
+  max-height: 350px;
+  overflow: auto;
 }
 
 .quest-item {

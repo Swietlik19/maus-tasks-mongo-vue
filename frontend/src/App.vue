@@ -7,6 +7,7 @@ const newTaskComplexity = ref('Medium')
 const API_URL = 'http://localhost:8001'
 const userName = ref('')
 const titleError = ref('')
+const crystalsCount = ref(0)
 
 const shieldDone = `<svg viewBox="0 0 18 20" xmlns="http://www.w3.org/2000/svg">
                       <path d="M9 1 L17 4 L17 11 Q17 17 9 19 Q1 17 1 11 L1 4 Z" fill="#3a7830" stroke="#5ab040" stroke-width="1.2"/>
@@ -152,18 +153,18 @@ async function toggleStatus(todo) {
   showToast()
 }
 
-function showToast() {
-  isToastVisible.value = true
-  setTimeout(() => {isToastVisible.value = false}, 5000)
-}
-
 async function loadTodos () {
   const res = await fetch(`${API_URL}/todos`)
 
   if (!res.ok) {
     throw new Error(`Load failed: ${res.status}`)
   }
-  todos.value = await res.json()
+  [todos.value, crystalsCount.value] = await res.json()
+}
+
+function showToast() {
+  isToastVisible.value = true
+  setTimeout(() => {isToastVisible.value = false}, 5000)
 }
 
 function openForm() {
@@ -290,7 +291,7 @@ onMounted(loadTodos)
               <div class="side-panel-title">MAGIC CRYSTALS</div>
               <div class="crystal-big">
                 <span class="crystal-icon-big">💎</span>
-                <span class="crystal-count" id="crystalCount">0</span>
+                <span class="crystal-count" id="crystalCount">{{ crystalsCount }}</span>
               </div>
             </div>
 

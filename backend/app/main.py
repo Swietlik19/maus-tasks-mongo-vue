@@ -45,16 +45,24 @@ class RegisterData(BaseModel):
     email: str
     password: str
 
+# Calculate total crystals earned from completed tasks.
+# TODO: add calculations after buying something
+async def crystals_count(items):
+    return sum(
+        settings.CRYSTALS_BY_COMPLEXITY[item["complexity"]]
+        for item in items
+        if item["done"]
+    )
+
 @app.get("/todos")
 async def list_todos():
-    items = await todos.find().to_list(10)
-    count = 0
+    items = await todos.find().to_list()
     for item in items:
         item["_id"] = str(item["_id"])
         item["crystals"] = settings.CRYSTALS_BY_COMPLEXITY[item["complexity"]]
-        count += settings.CRYSTALS_BY_COMPLEXITY[item["complexity"]] if item["done"] else 0
 
-    return items
+    crystals = await crystals_count(items)
+    return items, crystals
 
 @app.post("/todos")
 async def create_todo(todo: Todo):
