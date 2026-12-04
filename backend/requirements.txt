@@ -1,6 +1,8 @@
-fastapi
+fastapi==0.165.1
+opentelemetry-api==1.45.0
 uvicorn[standard]
 pydantic
 pymongo
 rich
 pwdlib[argon2]
+email-validator

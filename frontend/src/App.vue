@@ -202,28 +202,38 @@ async function submitRegister() {
     return
   }
 
-  const res = await fetch(
-    `${API_URL}/auth/register`,
-    {
-      method: 'POST',
+  try {
+    const res = await fetch(
+      `${API_URL}/auth/register`,
+      {
+        method: 'POST',
 
-      headers: {
-        'Content-Type': 'application/json'
-      },
+        headers: {
+          'Content-Type': 'application/json'
+        },
 
-      body: JSON.stringify({
-        username: registerName.value,
-        email: registerEmail.value,
-        password: registerPassword.value
-      })
+        body: JSON.stringify({
+          username: registerName.value,
+          email: registerEmail.value,
+          password: registerPassword.value
+        })
+      }
+    )
+
+    if (!res.ok) {
+      throw new Error(`Registration failed: ${res.status}`)
     }
-  )
 
-  const data = await res.json()
+    const data = await res.json()
 
-  userName.value = data.username
-  formMessage.value = 'Account created!'
-  closeForm()
+    userName.value = data.username
+    formMessage.value = 'Account created!'
+    closeForm()
+  } catch(error) {
+    console.error(error)
+    toastMessage.value = 'The registration failed.'
+    showToast()
+  }
 }
 
 onMounted(async () => {

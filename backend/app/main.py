@@ -1,13 +1,17 @@
 import os
 from fastapi import FastAPI, HTTPException
+from contextlib import asynccontextmanager
 from pymongo import AsyncMongoClient
+from pymongo.collation import Collation
+from pymongo.errors import DuplicateKeyError
 from bson import ObjectId
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, EmailStr, StringConstraints
 from typing import Annotated, Literal
 from fastapi.middleware.cors import CORSMiddleware
-import app.settings as settings
+from pwdlib import PasswordHash
 
-app = FastAPI()
+from app import settings
+
 client = AsyncMongoClient(os.getenv("MONGO_URI"))
 db = client.myproject
 todos = db.todos
@@ -15,10 +19,36 @@ rewards = db.rewards
 users = db.users
 general = db.general
 
-# CORS, Т.к. порты разные, чтобы не было проблем в браузере
+password_hash = PasswordHash.recommended()
+
+@asynccontextmanager
+async def prepare_database(app: FastAPI):
+    # Usernames are unique and case-sensitive.
+    await users.create_index(
+        "username",
+        unique=True,
+        collation=Collation(locale="simple"),
+        name="unique_username",
+    )
+
+    # Email addresses are unique and case-insensitive.
+    await users.create_index(
+        "email",
+        unique=True,
+        collation=Collation(locale="en", strength=2),
+        name="unique_email",
+    )
+
+    yield
+
+    await client.close()
+
+app = FastAPI(lifespan=prepare_database)
+
+# Allow cross-origin requests because the frontend and backend use different ports.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5174"],  # или ["*"] для разработки
+    allow_origins=["http://localhost:5174"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -42,6 +72,26 @@ class TodoUpdate(BaseModel):
     done: bool | None = None
 
 class RegisterData(BaseModel):
+    username: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=3,
+            max_length=30,
+            pattern=r"^[a-zA-Z0-9_]+$",
+        )
+    ]
+    email: EmailStr
+    password: Annotated[
+        str,
+        StringConstraints(
+            min_length=5,
+            max_length=30,
+        )
+    ]
+
+# TODO
+class LoginData(BaseModel):
     username: str
     email: str
     password: str
@@ -98,17 +148,29 @@ async def list_rewards():
     return items
 
 # auth form
-@app.post("/auth/register")
+@app.post("/auth/register", status_code=201)
 async def register(data: RegisterData):
-
-    result = await users.insert_one({
-        "username": data.username,
-        "email": data.email,
-        "password": data.password,
-    })
+    try:
+        result = await users.insert_one({
+            "username": data.username,
+            "email": data.email,
+            "password_hash": password_hash.hash(data.password),
+        })
+    except DuplicateKeyError:
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this username or email already exists.",
+        )
 
     return {
         "id": str(result.inserted_id),
         "username": data.username,
         "email": data.email,
     }
+
+# TODO
+@app.post("/auth/login")
+async def login(data: LoginData):
+
+
+    return {"ok": True}
