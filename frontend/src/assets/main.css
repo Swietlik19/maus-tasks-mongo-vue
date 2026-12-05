@@ -238,7 +238,7 @@ body {
 }
 .field-error {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
 }
 .quest-bullet-add {
   font-size: 16px; color: #8b6018; flex-shrink: 0;
@@ -643,8 +643,9 @@ body {
   transform: translateX(-50%) rotate(45deg);
   width: 34px;
   height: 34px;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: #6e4219;
   font-size: 26px;
   background: #d7a65d;

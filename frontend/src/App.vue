@@ -31,7 +31,26 @@ const registerName = ref('')
 const registerEmail = ref('')
 const registerPassword = ref('')
 const registerPasswordRepeat = ref('')
+const registerErrors = ref({})
 const formMessage = ref('')
+
+const registerErrorMessages = {
+  username: {
+    string_too_short: 'Your name needs at least 3 characters',
+    string_too_long: 'Keep your name within 30 characters',
+    string_pattern_mismatch: 'Use Latin letters, numbers or underscores',
+    missing: 'Choose your adventurer name',
+  },
+  email: {
+    value_error: 'Check your raven address',
+    missing: 'Your raven needs an address',
+  },
+  password: {
+    string_too_short: 'Your secret is too short',
+    string_too_long: 'Your secret is too long',
+    missing: 'Choose a secret password',
+  },
+}
 
 const formTitle = computed(() =>
   formMode.value === 'login' ? 'Return to your quest' : 'Begin your adventure'
@@ -197,6 +216,8 @@ function submitLogin() {
 
 async function submitRegister() {
   formMessage.value = ''
+  registerErrors.value = {}
+
   if (registerPassword.value !== registerPasswordRepeat.value) {
     formMessage.value = 'Passwords do not match.'
     return
@@ -219,6 +240,27 @@ async function submitRegister() {
         })
       }
     )
+
+    if (res.status === 422) {
+      const data = await res.json()
+      const errors = {}
+
+      for (const error of data.detail) {
+        const field = error.loc[1]
+        const messages = registerErrorMessages[field]
+
+        if (!messages) continue
+
+        if (!errors[field]) {
+          errors[field] =
+            messages[error.type] ?? 'Please check this field.'
+        }
+      }
+
+      registerErrors.value = errors
+      return
+    }
+
 
     if (!res.ok) {
       throw new Error(`Registration failed: ${res.status}`)
@@ -272,7 +314,7 @@ onMounted(async () => {
                   placeholder="Write a new task..."
                   maxlength="80"
                 >
-                <span v-if="titleError" id="title-error" class="field-error">
+                <span v-if="titleError" class="field-error">
                   {{ titleError }}
                 </span>
               </span>
@@ -363,7 +405,7 @@ onMounted(async () => {
             <path d="m7 7 10 10M17 7 7 17" />
           </svg>
         </button>
-        <div class="top-rune">◇</div>
+        <div class="top-rune">᛭</div>
 
         <header class="brand">
           <h2>Chronicles of Maus</h2>
@@ -404,16 +446,25 @@ onMounted(async () => {
             <span class="field-icon">♟</span>
             <input v-model="registerName" type="text" placeholder="Username" autocomplete="username" required />
           </label>
+          <span v-if="registerErrors.username" class="field-error">
+            {{ registerErrors.username }}
+          </span>
 
           <label class="field">
             <span class="field-icon">✉</span>
             <input v-model="registerEmail" type="text" placeholder="Email" autocomplete="email" required />
           </label>
+          <span v-if="registerErrors.email" class="field-error">
+            {{ registerErrors.email }}
+          </span>
 
           <label class="field">
             <span class="field-icon">♜</span>
             <input v-model="registerPassword" type="password" placeholder="Password" autocomplete="new-password" required />
           </label>
+          <span v-if="registerErrors.password" class="field-error">
+            {{ registerErrors.password }}
+          </span>
 
           <label class="field">
             <span class="field-icon">♜</span>
@@ -424,7 +475,7 @@ onMounted(async () => {
         </form>
 
         <p v-if="formMessage" class="message">{{ formMessage }}</p>
-        <div class="bottom-rune">◇</div>
+        <div class="bottom-rune">᛭</div>
       </section>
     </div>
   </div>
