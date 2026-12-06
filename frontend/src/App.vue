@@ -210,8 +210,41 @@ function switchMode(nextMode) {
   formMessage.value = ''
 }
 
-function submitLogin() {
-  formMessage.value = `Login submitted for "${loginName.value}" — backend can be connected here.`
+async function submitLogin() {
+  formMessage.value = ''
+  try {
+    const res = await fetch(
+      `${API_URL}/auth/login`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          username: loginName.value,
+          password: loginPassword.value
+        })
+      }
+    )
+
+    if (res.status === 401) {
+      const data = await res.json()
+      const error = data.detail
+      formMessage.value = data.detail
+      return
+    }
+
+    if (!res.ok) {
+      throw new Error(`Login failed: ${res.status}`)
+    }
+  } catch(error) {
+    console.log(error)
+    toastMessage.value = 'The enchanted gates will not open. Please try logging in again. 🔮🔒'
+    showToast()
+    return
+  }
+
+  formMessage.value = `Login submitted for ${loginName.value}`
 }
 
 async function submitRegister() {

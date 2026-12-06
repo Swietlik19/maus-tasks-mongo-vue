@@ -9,6 +9,7 @@ from pydantic import BaseModel, EmailStr, StringConstraints
 from typing import Annotated, Literal
 from fastapi.middleware.cors import CORSMiddleware
 from pwdlib import PasswordHash
+import asyncio
 
 from app import settings
 
@@ -93,7 +94,6 @@ class RegisterData(BaseModel):
 # TODO
 class LoginData(BaseModel):
     username: str
-    email: str
     password: str
 
 # Calculate total crystals earned from completed tasks.
@@ -151,10 +151,15 @@ async def list_rewards():
 @app.post("/auth/register", status_code=201)
 async def register(data: RegisterData):
     try:
+        hashed_password = await asyncio.to_thread(
+            password_hash.hash,
+            data.password,
+        )
+
         result = await users.insert_one({
             "username": data.username,
             "email": data.email,
-            "password_hash": password_hash.hash(data.password),
+            "password_hash": hashed_password,
         })
     except DuplicateKeyError:
         raise HTTPException(
@@ -168,9 +173,26 @@ async def register(data: RegisterData):
         "email": data.email,
     }
 
-# TODO
 @app.post("/auth/login")
 async def login(data: LoginData):
+    user = await users.find_one({"username": data.username})
 
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid username or password",
+        )
+
+    is_valid = await asyncio.to_thread(
+        password_hash.verify,
+        data.password,
+        user["password_hash"],
+    )
+
+    if not is_valid:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid username or password",
+        )
 
     return {"ok": True}
