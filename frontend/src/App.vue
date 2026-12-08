@@ -217,6 +217,7 @@ async function submitLogin() {
       `${API_URL}/auth/login`,
       {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json'
         },
@@ -237,6 +238,9 @@ async function submitLogin() {
     if (!res.ok) {
       throw new Error(`Login failed: ${res.status}`)
     }
+
+    const data = await res.json()
+    console.log(data)
   } catch(error) {
     console.log(error)
     toastMessage.value = 'The enchanted gates will not open. Please try logging in again. 🔮🔒'
@@ -245,6 +249,14 @@ async function submitLogin() {
   }
 
   formMessage.value = `Login submitted for ${loginName.value}`
+
+  try {
+    await loadTodos()
+    toastMessage.value = 'The task list is updated. 🪶📜'
+  } catch(error) {
+    console.error(error)
+    toastMessage.value = 'The task list could not be refreshed.'
+  }
 }
 
 async function submitRegister() {

@@ -1,5 +1,5 @@
 import os
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from contextlib import asynccontextmanager
 from pymongo import AsyncMongoClient
 from pymongo.collation import Collation
@@ -10,6 +10,9 @@ from typing import Annotated, Literal
 from fastapi.middleware.cors import CORSMiddleware
 from pwdlib import PasswordHash
 import asyncio
+import secrets
+import hashlib
+from datetime import UTC, datetime, timedelta
 
 from app import settings
 
@@ -18,6 +21,7 @@ db = client.myproject
 todos = db.todos
 rewards = db.rewards
 users = db.users
+sessions = db.sessions
 general = db.general
 
 password_hash = PasswordHash.recommended()
@@ -174,7 +178,7 @@ async def register(data: RegisterData):
     }
 
 @app.post("/auth/login")
-async def login(data: LoginData):
+async def login(data: LoginData, response: Response):
     user = await users.find_one({"username": data.username})
 
     if user is None:
@@ -195,4 +199,33 @@ async def login(data: LoginData):
             detail="Invalid username or password",
         )
 
-    return {"ok": True}
+    session_token = secrets.token_urlsafe(32)
+
+    token_hash = hashlib.sha256(
+        session_token.encode()
+    ).hexdigest()
+
+    expires_at = datetime.now(UTC) + timedelta(days=7)
+
+    await sessions.insert_one({
+        "token_hash": token_hash,
+        "user_id": user["_id"],
+        "expires_at": expires_at,
+    })
+
+    response.set_cookie(
+        key="session",
+        value=session_token,
+        httponly=True,
+        secure=False,  # Local HTTP development only; use True with HTTPS.
+        samesite="lax",
+        path="/",
+        expires=expires_at,
+    )
+
+    return {
+        "user": {
+            "id": str(user["_id"]),
+            "username": user["username"]
+        }
+    }
