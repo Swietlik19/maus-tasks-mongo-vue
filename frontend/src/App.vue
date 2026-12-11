@@ -191,6 +191,24 @@ async function loadRewards () {
   rewards.value = await res.json()
 }
 
+async function loadUser () {
+  const res = await fetch(`${API_URL}/auth/me`,{
+    credentials: 'include',
+  })
+
+  if (res.status === 401) {
+    userName.value = ''
+    return
+  }
+
+  if (!res.ok) {
+    throw new Error(`Load failed: ${res.status}`)
+  }
+
+  const user = await res.json()
+  userName.value = user.username
+}
+
 function showToast() {
   isToastVisible.value = true
   setTimeout(() => {isToastVisible.value = false}, 5000)
@@ -208,6 +226,19 @@ function closeForm() {
 function switchMode(nextMode) {
   formMode.value = nextMode
   formMessage.value = ''
+}
+
+function resetLoginForm() {
+  loginName.value = ''
+  loginPassword.value = ''
+}
+
+function resetRegisterForm() {
+  registerName.value = ''
+  registerEmail.value = ''
+  registerPassword.value = ''
+  registerPasswordRepeat.value = ''
+  registerErrors.value = {}
 }
 
 async function submitLogin() {
@@ -240,7 +271,7 @@ async function submitLogin() {
     }
 
     const data = await res.json()
-    console.log(data)
+    userName.value = data.user.username
   } catch(error) {
     console.log(error)
     toastMessage.value = 'The enchanted gates will not open. Please try logging in again. 🔮🔒'
@@ -249,6 +280,8 @@ async function submitLogin() {
   }
 
   formMessage.value = `Login submitted for ${loginName.value}`
+  resetLoginForm()
+  closeForm()
 
   try {
     await loadTodos()
@@ -315,6 +348,7 @@ async function submitRegister() {
 
     userName.value = data.username
     formMessage.value = 'Account created!'
+    resetRegisterForm()
     closeForm()
   } catch(error) {
     console.error(error)
@@ -324,7 +358,10 @@ async function submitRegister() {
 }
 
 onMounted(async () => {
-  await loadTodos()
+  await loadUser()
+  if (userName.value) {
+    await loadTodos()
+  }
   await loadRewards()
 })
 </script>
@@ -377,7 +414,7 @@ onMounted(async () => {
                   <div class="check-shield" :title="todo.done ? 'Cancel' : 'Make'">
                     <div v-html="todo.done ? shieldDone : shieldEmpty" @click="toggleStatus(todo)"></div>
                   </div>
-                  <span class="quest-label" :class="todo.done ? 'done' : ''">{{ todo.title }}</span>
+                  <span class="quest-label" :class="todo.done ? 'done' : ''" @click="toggleStatus(todo)">{{ todo.title }}</span>
                   <span class="quest-crystal">💎 {{ todo.crystals }}</span>
                   <button class="del-btn" @click="deleteTask(todo._id)" title="Delete">X</button>
                 </div>

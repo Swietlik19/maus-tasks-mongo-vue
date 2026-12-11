@@ -1,5 +1,5 @@
 import os
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Response, Request, Depends
 from contextlib import asynccontextmanager
 from pymongo import AsyncMongoClient
 from pymongo.collation import Collation
@@ -95,7 +95,6 @@ class RegisterData(BaseModel):
         )
     ]
 
-# TODO
 class LoginData(BaseModel):
     username: str
     password: str
@@ -109,10 +108,42 @@ async def crystals_count(items):
         if item["done"]
     )
 
+# user sessions
+async def get_current_user(request: Request):
+    session_token = request.cookies.get("session")
+
+    if not session_token:
+        raise HTTPException(401, "Not authenticated")
+
+    token_hash = hashlib.sha256(
+        session_token.encode()
+    ).hexdigest()
+
+    session = await sessions.find_one({
+        "token_hash": token_hash,
+        "expires_at": {"$gt": datetime.now(UTC)},
+    })
+
+    if session is None:
+        raise HTTPException(401, "Session expired or invalid")
+
+    user = await users.find_one(
+        {"_id": session["user_id"]},
+        {"_id": 1, "username": 1},
+    )
+
+    if user is None:
+        raise HTTPException(401, "Not authenticated")
+
+    return user
+
 # todos
 @app.get("/todos")
-async def list_todos():
-    items = await todos.find().to_list()
+async def list_todos(current_user: Annotated[dict, Depends(get_current_user)]):
+    items = await todos.find(
+        {"user_id": current_user["_id"]},
+        {"user_id": 0},
+    ).to_list()
     for item in items:
         item["_id"] = str(item["_id"])
         item["crystals"] = settings.CRYSTALS_BY_COMPLEXITY[item["complexity"]]
@@ -121,8 +152,14 @@ async def list_todos():
     return items, crystals
 
 @app.post("/todos")
-async def create_todo(todo: Todo):
-    await todos.insert_one(todo.model_dump())
+async def create_todo(
+    todo: Todo,
+    current_user: Annotated[dict, Depends(get_current_user)]
+):
+    document = todo.model_dump()
+    document["user_id"] = current_user["_id"]
+
+    await todos.insert_one(document)
     return {"ok": True}
 
 @app.patch("/todos/{todo_id}")
@@ -228,4 +265,14 @@ async def login(data: LoginData, response: Response):
             "id": str(user["_id"]),
             "username": user["username"]
         }
+    }
+
+
+@app.get("/auth/me")
+async def load_user(
+    current_user: Annotated[dict, Depends(get_current_user)],
+):
+    return {
+        "id": str(current_user["_id"]),
+        "username": current_user["username"],
     }
