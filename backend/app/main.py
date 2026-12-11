@@ -163,9 +163,13 @@ async def create_todo(
     return {"ok": True}
 
 @app.patch("/todos/{todo_id}")
-async def update_status(todo: TodoUpdate, todo_id: str):
+async def update_status(
+    todo: TodoUpdate,
+    todo_id: str,
+    current_user: Annotated[dict, Depends(get_current_user)]
+):
     result = await todos.update_one(
-        {"_id": ObjectId(todo_id)},
+        {"_id": ObjectId(todo_id), "user_id": current_user["_id"]},
         {"$set": todo.model_dump(exclude_unset=True)}
     )
 
@@ -174,8 +178,15 @@ async def update_status(todo: TodoUpdate, todo_id: str):
     return {"ok": True}
 
 @app.delete("/todos/{todo_id}")
-async def delete_todo(todo_id: str):
-    res = await todos.delete_one({"_id": ObjectId(todo_id)})
+async def delete_todo(
+    todo_id: str,
+    current_user: Annotated[dict, Depends(get_current_user)]
+):
+    res = await todos.delete_one({
+        "_id": ObjectId(todo_id),
+        "user_id": current_user["_id"],
+    })
+
     if res.deleted_count == 0:
         raise HTTPException(404, "Not found")
     return {"ok": True}
@@ -270,7 +281,7 @@ async def login(data: LoginData, response: Response):
 
 @app.get("/auth/me")
 async def load_user(
-    current_user: Annotated[dict, Depends(get_current_user)],
+    current_user: Annotated[dict, Depends(get_current_user)]
 ):
     return {
         "id": str(current_user["_id"]),

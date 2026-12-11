@@ -68,6 +68,7 @@ async function addTask() {
   try {
     const res = await fetch(`${API_URL}/todos`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: newTitle.value, complexity: newTaskComplexity.value, done: false })
     })
@@ -120,7 +121,10 @@ async function addTask() {
 
 async function deleteTask(id) {
   try {
-    const res = await fetch(`${API_URL}/todos/${id}`, {method: 'DELETE'})
+    const res = await fetch(`${API_URL}/todos/${id}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    })
 
     if (!res.ok) {
       throw new Error(`Delete failed: ${res.status}`)
@@ -147,6 +151,7 @@ async function toggleStatus(todo) {
   try {
     const res = await fetch(`${API_URL}/todos/${todo._id}`, {
       method: 'PATCH',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ done: !todo.done })
     })
@@ -174,7 +179,9 @@ async function toggleStatus(todo) {
 }
 
 async function loadTodos () {
-  const res = await fetch(`${API_URL}/todos`)
+  const res = await fetch(`${API_URL}/todos`, {
+    credentials: 'include',
+  })
 
   if (!res.ok) {
     throw new Error(`Load failed: ${res.status}`)
